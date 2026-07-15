@@ -39,6 +39,10 @@ void r_route(void);
 void LoadMap(void);
 void SP_trigger_custom_push(void);
 
+#ifdef _WIN32
+	void G_RunDelayedPrint(void);
+#endif
+
 #define MAX_BODYQUE 4
 gedict_t *bodyque[MAX_BODYQUE];
 int bodyque_head;
@@ -1913,6 +1917,10 @@ void StartFrame(int time)
 	TeamplayGameTick();
 
 	WillPause();
+
+	#ifdef _WIN32
+		G_RunDelayedPrint();
+	#endif
 }
 
 // Check the same spawnflags as items only visible in DM for monsters as well.

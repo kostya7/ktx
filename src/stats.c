@@ -1677,6 +1677,16 @@ void EM_CorrectStats(void)
 
 void MatchEndStats(void)
 {
+	#ifdef _WIN32
+	extern qbool g_buffer_statistics;
+	extern int msg_buffer_count;
+	extern int msg_buffer_index;
+
+	g_buffer_statistics = true;
+	msg_buffer_count = 0;
+	msg_buffer_index = 0;
+	#endif
+
 	gedict_t *p;
 
 	if (isHoonyModeAny() && !HM_is_game_over())

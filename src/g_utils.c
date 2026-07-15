@@ -25,6 +25,27 @@
 
 #include "g_local.h"
 
+#ifdef _WIN32
+// delayed statistics sending - is used for windows lag after end of the game
+#define STAT_MAX_LINES 1000
+#define STAT_LINE_DELAY	0.01	// delay between statistics file
+
+// struct for delayed stat messages
+
+typedef struct
+{
+	int level;
+	char text[1024];
+	float send_time;
+} delayed_msg_t;
+
+delayed_msg_t msg_buffer[STAT_MAX_LINES];
+int msg_buffer_count = 0;
+int msg_buffer_index = 0;
+qbool g_buffer_statistics = false; // enable buffering of statisitcs
+
+#endif
+
 void Sc_Stats(float on);
 void race_stoprecord(qbool cancel);
 
@@ -774,8 +795,57 @@ void G_sprint_flags(gedict_t *ed, int level, int flags, const char *fmt, ...)
 	trap_SPrint(NUM_FOR_EDICT(ed), level, text, flags);
 }
 
+#ifdef _WIN32
+void G_RunDelayedPrint(void)
+{
+	while (msg_buffer_index < msg_buffer_count && g_globalvars.time >= msg_buffer[msg_buffer_index].send_time)
+	{
+		trap_BPrint(msg_buffer[msg_buffer_index].level, msg_buffer[msg_buffer_index].text, 0);
+		msg_buffer_index++;
+
+		if (msg_buffer_index >= msg_buffer_count)
+		{
+			msg_buffer_count = 0;
+			msg_buffer_index = 0;
+			g_buffer_statistics = false;
+		}
+	}
+}
+#endif
+
 void G_bprint(int level, const char *fmt, ...)
 {
+	#ifdef _WIN32
+	va_list argptr;
+	char text[1024];
+
+	va_start(argptr, fmt);
+	Q_vsnprintf(text, sizeof(text), fmt, argptr);
+	va_end(argptr);
+
+	if (!g_buffer_statistics || msg_buffer_count >= STAT_MAX_LINES)
+	{
+		trap_BPrint(level, text, 0);
+		return;
+	}
+
+	Q_strncpyz(msg_buffer[msg_buffer_count].text, text, sizeof(msg_buffer[msg_buffer_count].text));
+	msg_buffer[msg_buffer_count].level = level;
+
+	// calc send time using last line
+	if (msg_buffer_count == 0)
+	{
+		msg_buffer[msg_buffer_count].send_time = g_globalvars.time;
+	}
+	else
+	{
+		msg_buffer[msg_buffer_count].send_time = msg_buffer[msg_buffer_count - 1].send_time + STAT_LINE_DELAY;
+	}
+
+	msg_buffer_count++;
+
+	#else
+
 	va_list argptr;
 	char text[1024];
 
@@ -784,6 +854,8 @@ void G_bprint(int level, const char *fmt, ...)
 	va_end(argptr);
 
 	trap_BPrint(level, text, 0);
+
+	#endif
 }
 
 void G_bprint_flags(int level, int flags, const char *fmt, ...)
